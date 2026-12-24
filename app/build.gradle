@@ -1,2 +1,2 @@
 plugins { id 'com.android.application' version '8.7.3' }
-android { namespace 'com.tl.sonicboost'; compileSdk 35; defaultConfig { applicationId 'com.tl.sonicboost'; minSdk 26; targetSdk 34; versionCode 8; versionName '1.7' } }
+android { namespace 'com.tl.sonicboost'; compileSdk 35; defaultConfig { applicationId 'com.tl.sonicboost'; minSdk 26; targetSdk 34; versionCode 9; versionName '1.8' } }
