@@ -1,2 +1,15 @@
 plugins { id 'com.android.application' version '8.7.3' }
-android { namespace 'com.tl.sonicboost'; compileSdk 35; defaultConfig { applicationId 'com.tl.sonicboost'; minSdk 26; targetSdk 34; versionCode 9; versionName '1.8' } }
+android {
+ namespace 'com.tl.sonicboost'
+ compileSdk 35
+ defaultConfig { applicationId 'com.tl.sonicboost'; minSdk 26; targetSdk 34; versionCode 9; versionName '1.8' }
+ signingConfigs {
+  release {
+   storeFile file(System.getenv('TL_KEYSTORE_PATH') ?: 'missing-release.jks')
+   storePassword System.getenv('TL_KEYSTORE_PASSWORD')
+   keyAlias 'tl'
+   keyPassword System.getenv('TL_KEYSTORE_PASSWORD')
+  }
+ }
+ buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+}
