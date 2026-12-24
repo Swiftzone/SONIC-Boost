@@ -1,14 +1,14 @@
 package com.tl.sonicboost;
-import android.app.*;import android.content.*;import android.media.audiofx.LoudnessEnhancer;import android.os.*;
+import android.app.*;import android.content.*;import android.media.audiofx.*;import android.os.*;import java.util.*;
 public class BoostService extends Service {
- LoudnessEnhancer effect; public static String status="Inactive";
+ public static String status="Inactive"; public static boolean running=false;
+ final Map<Integer,LoudnessEnhancer> effects=new HashMap<>(); final Set<Integer> sessions=new HashSet<>(); int gain=3;
+ final BroadcastReceiver listener=new BroadcastReceiver(){public void onReceive(Context c,Intent i){int session=i.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION,-1);if(session<=0)return;if(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION.equals(i.getAction()))sessions.add(session);else{sessions.remove(session);release(session);}refresh();}};
  public IBinder onBind(Intent i){return null;}
- public int onStartCommand(Intent i,int flags,int id){
- NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("boost","Audio boost",NotificationManager.IMPORTANCE_LOW));
- PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
- startForeground(1,new Notification.Builder(this,"boost").setSmallIcon(android.R.drawable.ic_lock_silent_mode_off).setContentTitle("Sonic Boost").setContentText("Audio enhancement requested").setContentIntent(open).build());
- int gain=i==null?getSharedPreferences("boost",0).getInt("gain",3):i.getIntExtra("gain",3);
- try{if(effect==null)effect=new LoudnessEnhancer(0);effect.setTargetGain(Math.max(0,Math.min(21,gain))*100);effect.setEnabled(true);status=effect.getEnabled()?"Effect enabled; playback compatibility varies":"Effect not enabled";}catch(Exception e){status="Global audio effect unavailable on this device";if(effect!=null){effect.release();effect=null;}}
- sendBroadcast(new Intent("com.tl.sonicboost.STATUS").setPackage(getPackageName()));return START_NOT_STICKY;}
- public void onDestroy(){if(effect!=null){effect.release();effect=null;}status="Inactive";super.onDestroy();}
+ public void onCreate(){super.onCreate();IntentFilter f=new IntentFilter();f.addAction(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION);f.addAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION);if(Build.VERSION.SDK_INT>=33)registerReceiver(listener,f,Context.RECEIVER_EXPORTED);else registerReceiver(listener,f);}
+ public int onStartCommand(Intent i,int flags,int id){NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("boost","Audio boost",NotificationManager.IMPORTANCE_LOW));PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);startForeground(1,new Notification.Builder(this,"boost").setSmallIcon(android.R.drawable.ic_lock_silent_mode_off).setContentTitle("Sonic Boost").setContentText("Preamp session monitor").setContentIntent(open).build());running=true;gain=Math.max(0,Math.min(21,i==null?getSharedPreferences("boost",0).getInt("gain",3):i.getIntExtra("gain",3)));refresh();return START_NOT_STICKY;}
+ void release(int id){LoudnessEnhancer e=effects.remove(id);if(e!=null){try{e.release();}catch(Exception ignored){}}}
+ boolean attach(int id){try{LoudnessEnhancer e=effects.get(id);if(e==null){e=new LoudnessEnhancer(id);effects.put(id,e);}if(!e.hasControl())return false;e.setTargetGain(gain*100);return e.setEnabled(true)==AudioEffect.SUCCESS&&e.getEnabled()&&e.hasControl();}catch(Exception ex){release(id);return false;}}
+ void refresh(){if(!running)return;int count=0;if(!sessions.isEmpty()){release(0);for(int id:sessions)if(attach(id))count++;}if(count>0)status="Preamp attached to "+count+" player session(s) • +"+gain+" dB requested";else if(attach(0))status="Global fallback enabled; audible boost unverified. Restart your music app to detect its session.";else status="Waiting for compatible player. Restart playback after enabling boost.";sendBroadcast(new Intent("com.tl.sonicboost.STATUS").setPackage(getPackageName()));}
+ public void onDestroy(){running=false;unregisterReceiver(listener);for(int id:new ArrayList<>(effects.keySet()))release(id);status="Inactive";super.onDestroy();}
 }
